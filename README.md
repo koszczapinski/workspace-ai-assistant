@@ -194,6 +194,12 @@ Each line carries only these fields:
 
 `conversationId` is logged only when it is a well-formed UUID, because the client chooses the id it asks for. Never logged, by design: message text, Assistant instructions, the `message` of any error (a Drizzle query error's message contains the SQL and its bound parameters, so it would leak the Conversation), request bodies, headers, cookies, and secrets. The logger accepts only the fields above, and tests feed a sentinel string through the failure paths and assert it appears in no line.
 
+## Errors outside the chat route
+
+An unhandled error in any route handler, server-rendered page, or server action writes one `request.unhandled_error` line to stdout through the same logger. It carries `route` (the route file path, such as `/api/chat`, not the URL), `routeType` (`route`, `render`, `action`, or `proxy`), `digest` (Next's hash of the error, which also appears in the error page a User sees), and `errorClass`. A Better Auth failure on our side (HTTP 500 or an unexpected exception) writes `auth.api_failed`; expected client errors such as a wrong password are not logged. Better Auth's own error output becomes an `auth.internal_error` line with no text, and its other log levels are dropped.
+
+None of these lines carries an error message, stack, request path, or header, for the same reason as above. Next still prints its own console output for some errors (for example `unhandledRejection:` and the dev error overlay), and that output can include message text. Treat the container's raw stderr as sensitive and use the structured lines for sharing or alerting.
+
 ## Usage limits
 
 The chat endpoint enforces two server-side Usage limits so one User or Workspace cannot run up unbounded provider cost:
