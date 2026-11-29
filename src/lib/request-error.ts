@@ -1,3 +1,4 @@
+import { digestOf } from './error-digest';
 import type { Logger, RouteType } from './logger';
 
 /** The part of Next's `onRequestError` context that is safe to log; the request itself (path, headers) never is. */
@@ -20,10 +21,4 @@ export function createRequestErrorHandler(log: Logger) {
       error,
     });
   };
-}
-
-function digestOf(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('digest' in error)) return undefined;
-  const { digest } = error;
-  return typeof digest === 'string' && /^[\w-]{1,64}$/.test(digest) ? digest : undefined;
 }
