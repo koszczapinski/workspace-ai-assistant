@@ -200,6 +200,8 @@ An unhandled error in any route handler, server-rendered page, or server action 
 
 None of these lines carries an error message, stack, request path, or header, for the same reason as above. Next still prints its own console output for some errors (for example `unhandledRejection:` and the dev error overlay), and that output can include message text. Treat the container's raw stderr as sensitive and use the structured lines for sharing or alerting.
 
+**Error pages.** When a page or the root layout fails to render, the User sees "Something went wrong", a "Reference code" (the same `digest` as in the log line above, so search it in `docker compose logs app`) and a "Try again" button (`src/app/error.tsx`, `src/app/global-error.tsx`). The error message and stack are never shown. Errors in event handlers and async code in the browser are out of scope: React error boundaries do not catch them, so they show no error page and are not logged. Note that Next may omit the digest for an error thrown in a Client Component; the page then shows no code.
+
 ## Usage limits
 
 The chat endpoint enforces two server-side Usage limits so one User or Workspace cannot run up unbounded provider cost:
