@@ -51,4 +51,13 @@ describe('onRequestError', () => {
     expect(entry).not.toHaveProperty('digest');
     expect(lines.join('')).not.toContain(SENTINEL);
   });
+
+  it('drops a route type outside the known set', () => {
+    const { lines, handle } = setup();
+
+    handle(new Error('x'), request, { routePath: '/api/chat', routeType: SENTINEL });
+
+    expect(JSON.parse(lines[0]!)).not.toHaveProperty('routeType');
+    expect(lines.join('')).not.toContain(SENTINEL);
+  });
 });

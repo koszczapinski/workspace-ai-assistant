@@ -5,24 +5,29 @@ import pino from 'pino';
  * error message, no Conversation content. Callers pass the error object only so its class and
  * Postgres code can be read; its message is never read.
  */
-export type LogEventName =
+type ChatEventName =
   | 'chat.body_unreadable' | 'chat.body_malformed' | 'chat.history_failed' | 'chat.limiter_failed'
-  | 'chat.stream_setup_failed' | 'chat.save_failed' | 'provider.stream_failed'
-  | 'request.unhandled_error' | 'auth.api_failed' | 'auth.internal_error';
+  | 'chat.stream_setup_failed' | 'chat.save_failed' | 'provider.stream_failed';
+type ServerEventName = 'request.unhandled_error' | 'auth.api_failed' | 'auth.internal_error';
+export type LogEventName = ChatEventName | ServerEventName;
+
+export type RouteType = 'route' | 'render' | 'action' | 'proxy';
 
 export type LogEvent = {
-  event: LogEventName;
   route: string;
   status?: number;
-  requestId?: string;
   /** Next's opaque hash of an error; safe to log and the only handle that ties a log line to what a User saw. */
   digest?: string;
-  routeType?: string;
+  routeType?: RouteType;
   error?: unknown;
   userId?: string;
   workspaceId?: string;
   conversationId?: string;
-};
+} & (
+  // A chat line always has the id of its request; lines from outside the chat route have none.
+  | { event: ChatEventName; requestId: string }
+  | { event: ServerEventName; requestId?: string }
+);
 
 export type Logger = { event: (event: LogEvent) => void };
 

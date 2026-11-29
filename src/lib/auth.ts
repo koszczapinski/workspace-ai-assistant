@@ -4,6 +4,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from './db';
 import { logger, type Logger } from './logger';
 
+const AUTH_ROUTE = '/api/auth';
+
 type Database = Parameters<typeof drizzleAdapter>[0];
 
 // /update-user would let a signed-in User skip name validation and set `image` to an
@@ -14,8 +16,9 @@ export const authOptions = (database: Database, log: Logger = logger) => ({
   disabledPaths: ['/update-user'],
   // Better Auth's own logger writes free text (adapter errors include SQL), so only the fact of an error is kept.
   logger: {
+    // Better Auth calls this with (level, message, ...args); only the level is read, so the text never leaves it.
     log: (...[level]: [level: string, ...rest: unknown[]]) => {
-      if (level === 'error') log.event({ event: 'auth.internal_error', route: '/api/auth' });
+      if (level === 'error') log.event({ event: 'auth.internal_error', route: AUTH_ROUTE });
     },
   },
   // Replaces Better Auth's default console output, which prints the error message and can include query parameters.
@@ -23,7 +26,7 @@ export const authOptions = (database: Database, log: Logger = logger) => ({
     onError: (error: unknown) => {
       // A wrong password or a missing session is the endpoint working; only a failure on our side is logged.
       if (isAPIError(error) && error.statusCode < 500) return;
-      log.event({ event: 'auth.api_failed', route: '/api/auth', error });
+      log.event({ event: 'auth.api_failed', route: AUTH_ROUTE, error });
     },
   },
 });

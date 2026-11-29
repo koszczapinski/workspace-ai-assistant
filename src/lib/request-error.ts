@@ -1,7 +1,9 @@
-import type { Logger } from './logger';
+import type { Logger, RouteType } from './logger';
 
 /** The part of Next's `onRequestError` context that is safe to log; the request itself (path, headers) never is. */
-type RequestErrorContext = { routePath: string; routeType: string };
+type RequestErrorContext = { routePath: string; routeType: string }
+
+const ROUTE_TYPES: readonly string[] = ['route', 'render', 'action', 'proxy'] satisfies RouteType[];;
 
 /**
  * Builds the handler behind Next's `onRequestError`. It logs the digest, the route file path (not the
@@ -13,7 +15,7 @@ export function createRequestErrorHandler(log: Logger) {
     log.event({
       event: 'request.unhandled_error',
       route: context.routePath,
-      routeType: context.routeType,
+      routeType: ROUTE_TYPES.includes(context.routeType) ? (context.routeType as RouteType) : undefined,
       digest: digestOf(error),
       error,
     });
