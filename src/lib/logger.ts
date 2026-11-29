@@ -7,13 +7,17 @@ import pino from 'pino';
  */
 export type LogEventName =
   | 'chat.body_unreadable' | 'chat.body_malformed' | 'chat.history_failed' | 'chat.limiter_failed'
-  | 'chat.stream_setup_failed' | 'chat.save_failed' | 'provider.stream_failed';
+  | 'chat.stream_setup_failed' | 'chat.save_failed' | 'provider.stream_failed'
+  | 'request.unhandled_error' | 'auth.api_failed' | 'auth.internal_error';
 
 export type LogEvent = {
   event: LogEventName;
   route: string;
   status?: number;
-  requestId: string;
+  requestId?: string;
+  /** Next's opaque hash of an error; safe to log and the only handle that ties a log line to what a User saw. */
+  digest?: string;
+  routeType?: string;
   error?: unknown;
   userId?: string;
   workspaceId?: string;
@@ -29,10 +33,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function createLogger(sink: Sink = process.stdout): Logger {
   const base = pino({ base: null, messageKey: '_unused', timestamp: pino.stdTimeFunctions.isoTime }, sink);
   return {
-    event({ event, route, status, requestId, error, userId, workspaceId, conversationId }) {
+    event({ event, route, status, requestId, digest, routeType, error, userId, workspaceId, conversationId }) {
       // Fields are picked one by one, so nothing outside the schema reaches the log whatever the caller passes.
       base.error({
-        event, route, status, requestId, userId, workspaceId,
+        event, route, status, requestId, digest, routeType, userId, workspaceId,
         // The client chooses the id of a Conversation it asks for; only a well-formed UUID is safe to log.
         conversationId: conversationId && UUID.test(conversationId) ? conversationId : undefined,
         errorClass: error === undefined ? undefined : errorClass(error), pgCode: postgresCode(error),
