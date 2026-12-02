@@ -4,12 +4,13 @@ import { db } from './db';
 import { account, invitations, memberships, user, workspaces } from './schema';
 import type { InvitationStore } from './invitations';
 import type { AcceptanceStore } from './invitation-acceptance';
+import type { JoinStore } from './invitation-join';
 
 /** The database layer's Invitation queries. An Invitation is "expired" when it is pending past its expiry; that state is derived, never stored. */
-export function createInvitationStore(database: typeof db): InvitationStore & AcceptanceStore {
+export function createInvitationStore(database: typeof db): InvitationStore & AcceptanceStore & JoinStore {
   if (!database) {
     const unavailable = async (): Promise<never> => { throw new Error('Database unavailable'); };
-    return { create: unavailable, listPending: async () => [], revoke: async () => false, findPending: async () => null, acceptWithAccount: unavailable };
+    return { create: unavailable, listPending: async () => [], revoke: async () => false, findPending: async () => null, acceptWithAccount: unavailable, joinWithExistingUser: unavailable };
   }
   return {
     async create({ workspaceId, createdBy, role, tokenHash, expiresAt }) {
@@ -58,6 +59,35 @@ export function createInvitationStore(database: typeof db): InvitationStore & Ac
         });
       } catch (error) {
         if (error === rollback) return { kind: 'email-unavailable' } as const;
+        throw error;
+      }
+    },
+    async joinWithExistingUser({ tokenHash, userId, now }) {
+      const rollback = Symbol('already-member');
+      try {
+        return await database.transaction(async tx => {
+          // Locking the Invitation makes a simultaneous Join on the same link wait, then see the first one's Membership.
+          const [invitation] = await tx.select({ workspaceId: invitations.workspaceId }).from(invitations)
+            .where(eq(invitations.tokenHash, tokenHash)).for('update');
+          if (!invitation) return { kind: 'invalid-link' } as const;
+          const [existing] = await tx.select({ id: memberships.id }).from(memberships)
+            .where(and(eq(memberships.userId, userId), eq(memberships.workspaceId, invitation.workspaceId)));
+          if (existing) return { kind: 'already-member' } as const;
+
+          const [consumed] = await tx.update(invitations)
+            .set({ status: 'accepted', acceptedAt: now })
+            .where(and(eq(invitations.tokenHash, tokenHash), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now)))
+            .returning({ workspaceId: invitations.workspaceId, role: invitations.role });
+          if (!consumed) return { kind: 'invalid-link' } as const;
+
+          // Two different links for one Workspace pass the check above together; the unique index decides.
+          const added = await tx.insert(memberships).values({ id: randomUUID(), userId, workspaceId: consumed.workspaceId, role: consumed.role })
+            .onConflictDoNothing({ target: [memberships.userId, memberships.workspaceId] }).returning({ id: memberships.id });
+          if (added.length === 0) throw rollback; // undoes the consumption above
+          return { kind: 'joined', workspaceId: consumed.workspaceId } as const;
+        });
+      } catch (error) {
+        if (error === rollback) return { kind: 'already-member' } as const;
         throw error;
       }
     },

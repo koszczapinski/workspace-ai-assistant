@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-const shell = 'mx-auto grid min-h-[calc(100dvh-4rem)] max-w-md items-center px-4 py-10 sm:px-8';
-const card = 'rounded-2xl border border-white/10 bg-card/60 p-6 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:p-8 dark:bg-card/45';
+export const shell = 'mx-auto grid min-h-[calc(100dvh-4rem)] max-w-md items-center px-4 py-10 sm:px-8';
+export const card = 'rounded-2xl border border-white/10 bg-card/60 p-6 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:p-8 dark:bg-card/45';
 const fieldClass = 'h-11 rounded-xl border-white/10 bg-background/50 px-3 backdrop-blur-md focus:bg-background/80';
 
 export function InvalidLink() {

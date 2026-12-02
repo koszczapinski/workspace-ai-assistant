@@ -8,6 +8,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAcceptInvitationHandler } from '../src/lib/invitation-acceptance';
 import { createInvitationStore } from '../src/lib/invitation-store';
+import { createJoinInvitationHandler } from '../src/lib/invitation-join';
 import { hashInvitationToken } from '../src/lib/invitations';
 import * as schema from '../src/lib/schema';
 import { assertPostgresOperationAllowed } from '../src/lib/environment-guard';
@@ -305,4 +306,21 @@ describe.skipIf(!testDatabaseUrl)('npm run bootstrap creating a second Workspace
     expect(linkOf(refused.out)).toBeUndefined();
     expect(await connection!`SELECT (SELECT count(*) FROM workspaces)::int AS w, (SELECT count(*) FROM invitations)::int AS i`).toEqual(before);
   });
+
+  it('refuses to re-issue once a User with an existing account joined through the Owner Invitation', async () => {
+    const acme = runBootstrap(['--workspace', 'Acme'], scriptEnv());
+    expect((await acceptAs(tokenOf(linkOf(acme.out)!), 'deployer@example.test')).status).toBe(201);
+    const beta = runBootstrap(['--workspace', 'Beta'], scriptEnv());
+    const [{ id: userId }] = await connection!<{ id: string }[]>`SELECT id FROM "user" WHERE email = 'deployer@example.test'`;
+
+    const join = createJoinInvitationHandler({ store: createInvitationStore(drizzle(connection!, { schema })), getSession: async () => ({ user: { id: userId } }) });
+    const response = await join(new Request('http://localhost/api/invitations/join', { method: 'POST', body: JSON.stringify({ token: tokenOf(linkOf(beta.out)!) }) }));
+    expect(response.status).toBe(201);
+
+    const refused = runBootstrap(['--workspace', 'Beta'], scriptEnv());
+    expect(refused.status).toBe(1);
+    expect(refused.err).toMatch(/"Beta" already has an Owner/);
+    expect(linkOf(refused.out)).toBeUndefined();
+  });
 });
+
