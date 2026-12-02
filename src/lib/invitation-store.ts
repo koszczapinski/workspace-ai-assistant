@@ -6,6 +6,10 @@ import type { InvitationStore } from './invitations';
 import type { AcceptanceStore } from './invitation-acceptance';
 import type { JoinStore } from './invitation-join';
 
+/** The one definition of a link that can still be used: pending and not expired. */
+const usable = (tokenHash: string, now: Date) =>
+  and(eq(invitations.tokenHash, tokenHash), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now));
+
 /** The database layer's Invitation queries. An Invitation is "expired" when it is pending past its expiry; that state is derived, never stored. */
 export function createInvitationStore(database: typeof db): InvitationStore & AcceptanceStore & JoinStore {
   if (!database) {
@@ -36,7 +40,7 @@ export function createInvitationStore(database: typeof db): InvitationStore & Ac
       const [row] = await database.select({ workspaceId: workspaces.id, workspaceName: workspaces.name })
         .from(invitations)
         .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
-        .where(and(eq(invitations.tokenHash, tokenHash), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now)));
+        .where(usable(tokenHash, now));
       return row ?? null;
     },
     async acceptWithAccount({ tokenHash, now, userId, name, email, passwordHash }) {
@@ -46,7 +50,7 @@ export function createInvitationStore(database: typeof db): InvitationStore & Ac
           // The row lock taken here makes a simultaneous second attempt wait, then find the Invitation no longer pending.
           const [consumed] = await tx.update(invitations)
             .set({ status: 'accepted', acceptedAt: now })
-            .where(and(eq(invitations.tokenHash, tokenHash), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now)))
+            .where(usable(tokenHash, now))
             .returning({ workspaceId: invitations.workspaceId, role: invitations.role });
           if (!consumed) return { kind: 'invalid-link' } as const;
 
@@ -76,7 +80,7 @@ export function createInvitationStore(database: typeof db): InvitationStore & Ac
 
           const [consumed] = await tx.update(invitations)
             .set({ status: 'accepted', acceptedAt: now })
-            .where(and(eq(invitations.tokenHash, tokenHash), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now)))
+            .where(usable(tokenHash, now))
             .returning({ workspaceId: invitations.workspaceId, role: invitations.role });
           if (!consumed) return { kind: 'invalid-link' } as const;
 

@@ -3,7 +3,8 @@ import { hashInvitationToken } from '@/lib/invitations';
 import { invitationStore } from '@/lib/invitation-store';
 import { currentSession } from '@/lib/session';
 import { authorizedWorkspace } from '@/lib/workspaces';
-import { AcceptForm, InvalidLink } from './accept-form';
+import { AcceptForm } from './accept-form';
+import { InvalidLink } from './invite-shell';
 import { AlreadyMember, JoinView } from './join-view';
 
 /** Public: reachable without a Session. An invalid token never reveals a Workspace. */

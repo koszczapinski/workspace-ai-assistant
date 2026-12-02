@@ -5,11 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createAuthClient } from 'better-auth/react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { card, InvalidLink, shell } from './accept-form';
+import { card, errorBox, FAILURE, InvalidLink, shell } from './invite-shell';
 
 const client = createAuthClient();
-
-const FAILURE = 'Something went wrong. Try again.';
 
 type Workspace = { workspaceId: string; workspaceName: string };
 
@@ -85,7 +83,7 @@ export function JoinView({ token, workspaceId, workspaceName, user }: Props) {
         </h1>
         <hr className="gradient-divider my-6" />
         <div role="alert">
-          {error && <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+          {error && <p className={`mb-4 ${errorBox}`}>{error}</p>}
         </div>
         <Button type="button" onClick={join} disabled={pending} className="h-11 w-full rounded-full">
           {pending ? 'Joining…' : 'Join'}

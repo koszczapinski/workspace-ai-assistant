@@ -825,27 +825,33 @@ it.skipIf(!testDatabaseUrl)('lets exactly one of two Users join on one link when
   }
 });
 
-it.skipIf(!testDatabaseUrl)('answers a User who Joins twice at once with one join and one already-member, never an error', async () => {
+// One User, two simultaneous Joins: one join and one already-member, never an error.
+async function joinTwiceAtOnce(tokensFor: (round: number) => [string, string], check: (tokens: [string, string]) => Promise<void> = async () => {}) {
   const pool = postgres(testDatabaseUrl!, { max: 5 });
   const store = createInvitationStore(drizzle(pool, { schema }));
   try {
     await withJoiner(async (joiner, invite) => {
       for (let round = 0; round < 5; round++) {
-        // The same link in two tabs, then two different links for the same Workspace.
-        const tokens = [`join-twice-${round}`, `join-twice-other-${round}`];
-        for (const token of tokens) await invite(token);
-        for (const pair of [[tokens[0]!, tokens[0]!], [tokens[1]!, `join-twice-third-${round}`]]) {
-          if (pair[0] !== pair[1]) await invite(pair[1]!);
-          const results = await Promise.all(pair.map(token => store.joinWithExistingUser({ tokenHash: hashInvitationToken(token), userId: joiner, now: new Date() })));
-          expect(results.map(result => result.kind).sort()).toEqual(['already-member', 'joined']);
-          await connection!`DELETE FROM memberships WHERE workspace_id = 'workspace-a' AND user_id = ${joiner}`;
-        }
-        // The link that lost is not used up.
-        const statuses = await Promise.all([tokens[1]!, `join-twice-third-${round}`].map(invitationStatus));
-        expect(statuses.sort()).toEqual(['accepted', 'pending']);
+        const tokens = tokensFor(round);
+        for (const token of new Set(tokens)) await invite(token);
+        const results = await Promise.all(tokens.map(token => store.joinWithExistingUser({ tokenHash: hashInvitationToken(token), userId: joiner, now: new Date() })));
+        expect(results.map(result => result.kind).sort()).toEqual(['already-member', 'joined']);
+        await check(tokens);
+        await connection!`DELETE FROM memberships WHERE workspace_id = 'workspace-a' AND user_id = ${joiner}`;
       }
     });
   } finally {
     await pool.end();
   }
+}
+
+it.skipIf(!testDatabaseUrl)('answers one link Joined twice at once (two tabs) with a join and already-member', async () => {
+  await joinTwiceAtOnce(round => [`join-tabs-${round}`, `join-tabs-${round}`]);
+});
+
+it.skipIf(!testDatabaseUrl)('uses up only one of two links for a Workspace that one User Joins at once', async () => {
+  await joinTwiceAtOnce(
+    round => [`join-first-${round}`, `join-second-${round}`],
+    async tokens => expect((await Promise.all(tokens.map(invitationStatus))).sort()).toEqual(['accepted', 'pending']),
+  );
 });
