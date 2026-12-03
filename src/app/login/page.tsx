@@ -6,6 +6,7 @@ import { createAuthClient } from 'better-auth/react';
 import { ArrowUpRight, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { safeNext } from '@/lib/safe-next';
 
 const client = createAuthClient();
 
@@ -55,7 +56,8 @@ export default function Login() {
 
               if (result.error) setError('Sign-in failed. Check your email and password.');
               else {
-                router.push('/');
+                // Read at submit time, so the page needs no useSearchParams and its Suspense boundary.
+                router.push(safeNext(new URLSearchParams(window.location.search).get('next')));
                 router.refresh();
               }
             }}

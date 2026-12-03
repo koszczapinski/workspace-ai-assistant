@@ -71,13 +71,13 @@ describe('accept invitation', () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  it('fails generically for an email that already has an account, without saying why and without signing in', async () => {
+  it('fails generically for an email that already has an account, with a fixed hint to sign in and without signing in', async () => {
     const { handler, signIn } = setup({ kind: 'email-unavailable' });
     const response = await handler(request(valid));
     expect(response.status).toBe(400);
     const body = await response.json();
-    expect(JSON.stringify(body)).not.toMatch(/exist|already|taken|registered/i);
-    expect(body.fields).toBeUndefined();
+    // A fixed text: it suggests signing in without saying whether this email has an account.
+    expect(body).toEqual({ error: 'We could not create your account with those details. Check them and try again. If you already have an account, sign in to join.' });
     expect(signIn).not.toHaveBeenCalled();
   });
 });

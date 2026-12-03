@@ -22,6 +22,7 @@ It stays a small, finished codebase: one increment at a time, each its own PR wi
 - Assistant replies and the Reasoning trace render a safe Markdown subset; User messages stay plain text (ADR-0006).
 - Persistent, private Conversations with a list, rename and delete.
 - Owner and Member roles; single-use Invitations; members screen.
+- Invitations work for existing Users: a signed-in User joins another Workspace with the same account, and a signed-out one signs in from the link and returns to it.
 - The Deployer creates Workspaces, one per name, with `bootstrap --workspace "Name"`, each with a single-use Owner Invitation; the same command re-issues it while the Workspace has no Owner.
 - Avatar: each User uploads one picture on their Account page (initials otherwise), stored re-encoded in PostgreSQL and served only to the User and to Owners of a Workspace they belong to; the members screen shows it next to the role (ADR-0007).
 - Workspace settings: name and Assistant instructions (ADR-0004); Appearance presets (ADR-0003).
@@ -37,7 +38,7 @@ Order and status live in `.scratch/roadmap/roadmap.md`. In short:
 3. **User Avatar** (issue #56, shipped).
 4. **User management** (decided 2026-11-27). The goal: a Deployer can run one instance with many Workspaces without editing the database. There are seven increments, in this order, and each gets its own spec and tickets when it starts:
    1. The Deployer creates more Workspaces from the command line (shipped, issue #75): `bootstrap --workspace "Beta"` creates a Workspace and prints its single-use Owner Invitation link.
-   2. Invitations for existing Users: a signed-in User joins another Workspace without creating a second account.
+   2. Invitations for existing Users (shipped, issue #83): a signed-in User joins another Workspace without creating a second account.
    3. Account: change name and password, and sign out other devices.
    4. Password reset issued by the Deployer: a command-line command prints a single-use reset link (ADR-0008).
    5. An audit log of Owner actions.

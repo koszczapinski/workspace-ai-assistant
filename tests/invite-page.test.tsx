@@ -36,6 +36,13 @@ describe('invitation page', () => {
     for (const label of ['Name', 'Email', 'Password']) expect(screen.getByLabelText(label)).toBeVisible();
   });
 
+  it('offers a signed-out User with an account to sign in and come back to this Invitation', async () => {
+    findPending.mockResolvedValue({ workspaceId: 'workspace-a', workspaceName: 'Northstar Studio' });
+    await open('secret');
+    expect(screen.getByText(/Already have an account\?/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Sign in to join' })).toHaveAttribute('href', '/login?next=%2Finvite%2Fsecret');
+  });
+
   it('shows the same neutral page, without any Workspace, for an invalid token or a failing lookup', async () => {
     findPending.mockResolvedValueOnce(null);
     const { unmount } = await open();

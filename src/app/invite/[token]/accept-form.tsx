@@ -91,6 +91,10 @@ export function AcceptForm({ token, workspaceName }: { token: string; workspaceN
             {pending ? 'Creating account…' : 'Create account and join'}
           </Button>
         </form>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Already have an account?{' '}
+          <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="underline underline-offset-4">Sign in to join</Link>
+        </p>
       </section>
     </main>
   );
