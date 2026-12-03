@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ACCENTS, BACKGROUNDS, FONTS, accentIds, backgroundIds, fontIds, resolveAppearance, type Appearance } from '@/lib/appearance';
@@ -26,7 +26,7 @@ function Tile({ name, value, label, checked, onSelect, children }: {
 }
 
 function Group({ legend, children }: { legend: string; children: React.ReactNode }) {
-  const id = `appearance-${legend.toLowerCase()}`;
+  const id = useId();
   return (
     <div className="grid gap-2">
       <p id={id} className="text-sm font-medium">{legend}</p>
@@ -135,7 +135,7 @@ export function AppearanceForm({ workspaceId, initial }: Props) {
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending}>Save appearance</Button>
           <Button type="button" variant="outline" onClick={reset} disabled={pending}>Reset</Button>
-          {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}
+          <p role="status" className="text-sm text-muted-foreground">{status}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
       </form>
