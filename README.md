@@ -237,7 +237,8 @@ An Owner can, for their own Workspace only:
 - see every Member and their role;
 - create, list and revoke Invitations;
 - make a Member an Owner, make an Owner a Member, remove a Member, or leave the Workspace;
-- change the Workspace settings (name and Assistant instructions) on the settings screen at `/w/<id>/settings`. The next chat request in that Workspace uses the new Assistant instructions; a response already streaming finishes with the ones it started with. Non-Owners get no entry point and the not-found page there.
+- change the Workspace settings (name and Assistant instructions) on the settings screen at `/w/<id>/settings`. The next chat request in that Workspace uses the new Assistant instructions; a response already streaming finishes with the ones it started with. Non-Owners get no entry point and the not-found page there;
+- change the Workspace's Appearance (background, font and accent, chosen from fixed presets) in the Appearance section of the same settings page. Selecting a preset previews it at once; Save stores it, with its own Save and Reset, independent of the name and instructions form. Other Members see it on their next navigation or reload; a response already streaming is not interrupted.
 
 The Demo users are Owners of their Workspaces, so anyone who signs in as a Demo user can change those settings. Re-running `npm run db:seed` restores the seeded names and Assistant instructions.
 

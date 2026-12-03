@@ -25,7 +25,7 @@ It stays a small, finished codebase: one increment at a time, each its own PR wi
 - Invitations work for existing Users: a signed-in User joins another Workspace with the same account, and a signed-out one signs in from the link and returns to it.
 - The Deployer creates Workspaces, one per name, with `bootstrap --workspace "Name"`, each with a single-use Owner Invitation; the same command re-issues it while the Workspace has no Owner.
 - Avatar: each User uploads one picture on their Account page (initials otherwise), stored re-encoded in PostgreSQL and served only to the User and to Owners of a Workspace they belong to; the members screen shows it next to the role (ADR-0007).
-- Workspace settings: name and Assistant instructions (ADR-0004); Appearance presets (ADR-0003).
+- Workspace settings: name and Assistant instructions (ADR-0004); Appearance presets (ADR-0003). An Owner changes both on the Settings page: the name-and-instructions form, and an Appearance section (background, font, accent) with live preview, Save and Reset, saved through its own endpoint.
 - Usage limits per User per minute and per Workspace per day.
 - Explicit environment (`APP_ENV`) and database safety rules (ADR-0002).
 
