@@ -54,3 +54,13 @@ it.skipIf(!testDatabaseUrl)('lets two Workspaces share a name', async () => {
   const names = await queries().listWorkspaces(owner);
   expect(names.filter(workspace => workspace.name === 'Same')).toHaveLength(2);
 });
+
+it.skipIf(!testDatabaseUrl)('saves a Workspace Appearance, which getAppearance then returns, leaving other Workspaces and the settings unchanged', async () => {
+  const before = await queries().getAppearance(workspaceB);
+  const saved = await queries().updateAppearance(workspaceA, { background: 'nebula', font: 'lora', accent: 'violet' });
+  expect(saved).toEqual({ background: 'nebula', font: 'lora', accent: 'violet' });
+
+  await expect(queries().getAppearance(workspaceA)).resolves.toEqual({ background: 'nebula', font: 'lora', accent: 'violet' });
+  await expect(queries().getAppearance(workspaceB)).resolves.toEqual(before);
+  await expect(queries().workspaceSettings(workspaceA)).resolves.toMatchObject({ name: 'Same' });
+});
