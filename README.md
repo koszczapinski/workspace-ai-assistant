@@ -247,9 +247,10 @@ A Workspace always keeps at least one Owner: removing, demoting or leaving as th
 
 1. The Owner opens Members and selects Create invitation link. The link is shown once, with a Copy link action; afterwards the Owner sees only a pending Invitation's expiry and can revoke it.
 2. An Invitation is single-use, valid for 7 days, and not tied to an email address. Only a hash of its token is stored.
-3. The invited person opens the link without a Session, sees which Workspace they are joining, and enters name, email and password. The server creates the account and the Member Membership in one atomic step, signs them in and sends them to the Workspace.
-4. An unknown, expired, revoked or already used link shows the same neutral "This link is not valid" page. If the email already has an account, acceptance fails with a generic message that does not reveal that, and the Invitation is not consumed.
+3. A new person opens the link without a Session, sees which Workspace they are joining, and enters name, email and password. The server creates the account and the Member Membership in one atomic step, signs them in and sends them to the Workspace.
+4. An unknown, expired, revoked or already used link shows the same neutral "This link is not valid" page. If the email already has an account, acceptance fails with a generic message that does not reveal that (it always suggests signing in to join), and the Invitation is not consumed.
 5. A signed-in User who opens the link instead sees which account would join, and a Join button; opening the link changes nothing. Join adds a Membership with the Invitation's role, uses up the Invitation and opens the Workspace. A User who is already a Member is told so, and the Invitation stays pending. "Not you? Sign out" shows the same link as a signed-out visitor sees it.
+6. A signed-out person who already has an account selects "Sign in to join", signs in and returns to the same link. The sign-in page returns only to paths inside the application; otherwise it goes to the home page.
 
 Public signup stays disabled: accounts exist only through the seed or an Invitation.
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { hashInvitationToken } from './invitations';
 
 export const INVALID_LINK_MESSAGE = 'This invitation link is not valid. Ask for a new invitation.';
-export const GENERIC_FAILURE_MESSAGE = 'We could not create your account with those details. Check them and try again.';
+export const GENERIC_FAILURE_MESSAGE = 'We could not create your account with those details. Check them and try again. If you already have an account, sign in to join.';
 
 const acceptBody = z.object({
   token: z.string().min(1).max(200),
