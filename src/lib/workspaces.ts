@@ -1,5 +1,6 @@
 import { and,asc,eq,sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import type { Appearance } from './appearance';
 import { db } from './db'; import type { MemberChangeResult, MemberRole } from './member-types';
 import { memberships,user,workspaces } from './schema';
 import type { WorkspaceSettings } from './workspace-settings';
@@ -75,6 +76,16 @@ export function createWorkspaceQueries(database: typeof db) {
       }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
       return row ?? null;
     },
+    /** Replaces the Appearance of one Workspace (all three presets); last write wins. Call only after the Owner check has passed. */
+    async updateAppearance(workspaceId: string, appearance: Appearance): Promise<Appearance> {
+      if (!database) throw new Error('Database unavailable');
+      const [saved] = await database.update(workspaces)
+        .set({ backgroundPreset: appearance.background, fontPreset: appearance.font, accentPreset: appearance.accent })
+        .where(eq(workspaces.id, workspaceId))
+        .returning({ background: workspaces.backgroundPreset, font: workspaces.fontPreset, accent: workspaces.accentPreset });
+      if (!saved) throw new Error('Workspace not found');
+      return saved as Appearance;
+    },
     /** Every Member of one Workspace with their role; Owners first. */
     async listMembers(workspaceId: string) {
       if (!database) return [];
@@ -142,6 +153,7 @@ export const ownedWorkspace = workspaceQueries.ownedWorkspace;
 export const workspaceSettings = workspaceQueries.workspaceSettings;
 export const updateWorkspaceSettings = workspaceQueries.updateWorkspaceSettings;
 export const getAppearance = workspaceQueries.getAppearance;
+export const updateAppearance = workspaceQueries.updateAppearance;
 export const isOwnerOfMember = workspaceQueries.isOwnerOfMember;
 export const listMembers = workspaceQueries.listMembers;
 export const changeRole = workspaceQueries.changeRole;

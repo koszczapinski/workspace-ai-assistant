@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { authorizeWorkspaceOwner, workspaceSettings, redirect, notFound, refresh } = vi.hoisted(() => ({
+const { authorizeWorkspaceOwner, workspaceSettings, getAppearance, redirect, notFound, refresh } = vi.hoisted(() => ({
   authorizeWorkspaceOwner: vi.fn(),
   workspaceSettings: vi.fn(),
+  getAppearance: vi.fn(async () => null),
   redirect: vi.fn((destination: string): never => { throw new Error(`redirect:${destination}`); }),
   notFound: vi.fn((): never => { throw new Error('not-found'); }),
   refresh: vi.fn(),
@@ -13,7 +14,8 @@ const { authorizeWorkspaceOwner, workspaceSettings, redirect, notFound, refresh 
 
 vi.mock('next/navigation', () => ({ redirect, notFound, useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock('../src/lib/authorization', () => ({ authorizeWorkspaceOwner }));
-vi.mock('../src/lib/workspaces', () => ({ workspaceSettings }));
+vi.mock('../src/lib/workspaces', () => ({ workspaceSettings, getAppearance }));
+vi.mock('../src/lib/appearance-fonts', () => ({ fontVariableClass: {} }));
 
 import SettingsPage from '../src/app/w/[workspaceId]/settings/page';
 import Chat from '../src/app/w/[workspaceId]/chat';
