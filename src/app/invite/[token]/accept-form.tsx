@@ -5,23 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { card, errorBox, FAILURE, shell } from './invite-shell';
 
-const shell = 'mx-auto grid min-h-[calc(100dvh-4rem)] max-w-md items-center px-4 py-10 sm:px-8';
-const card = 'rounded-2xl border border-white/10 bg-card/60 p-6 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:p-8 dark:bg-card/45';
 const fieldClass = 'h-11 rounded-xl border-white/10 bg-background/50 px-3 backdrop-blur-md focus:bg-background/80';
-
-export function InvalidLink() {
-  return (
-    <main className={shell}>
-      <section className={card} aria-labelledby="invalid-title">
-        <h1 id="invalid-title" className="text-2xl font-semibold tracking-tight">This link is not valid</h1>
-        <p role="status" className="mt-3 text-sm leading-6 text-muted-foreground">
-          This invitation link is not valid. Ask for a new invitation.
-        </p>
-      </section>
-    </main>
-  );
-}
 
 type Fields = Partial<Record<'name' | 'email' | 'password', string>>;
 
@@ -53,10 +39,10 @@ export function AcceptForm({ token, workspaceName }: { token: string; workspaceN
         return;
       }
       if (body.fields) setFields(body.fields);
-      setError(body.error ?? 'Something went wrong. Try again.');
+      setError(body.error ?? FAILURE);
       if (body.code === 'invalid-link') router.refresh();
     } catch {
-      setError('Something went wrong. Try again.');
+      setError(FAILURE);
     } finally {
       setPending(false);
     }
@@ -99,7 +85,7 @@ export function AcceptForm({ token, workspaceName }: { token: string; workspaceN
           {field('email', 'Email', 'email', 'username')}
           {field('password', 'Password', 'password', 'new-password')}
           <div role="alert">
-            {error && <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+            {error && <p className={errorBox}>{error}</p>}
           </div>
           <Button type="submit" disabled={pending} className="h-11 w-full rounded-full">
             {pending ? 'Creating account…' : 'Create account and join'}

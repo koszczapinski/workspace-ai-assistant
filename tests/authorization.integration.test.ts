@@ -734,3 +734,124 @@ it.skipIf(!testDatabaseUrl)('gives a new Workspace the default Appearance', asyn
     await connection!`DELETE FROM workspaces WHERE id = ${id}`;
   }
 });
+
+// Joining with an existing account (same seed; see note above).
+const invitationStatus = async (token: string) => {
+  const [row] = await connection!<{ status: string }[]>`SELECT status FROM invitations WHERE token_hash = ${hashInvitationToken(token)}`;
+  return row!.status;
+};
+const membershipsOf = (id: string) => connection!<{ workspaceId: string; role: string }[]>`
+  SELECT workspace_id AS "workspaceId", role FROM memberships WHERE user_id = ${id} ORDER BY workspace_id`;
+
+async function withJoiner(run: (joiner: string, invite: (token: string, role?: 'owner' | 'member', days?: number) => Promise<{ id: string }>) => Promise<void>) {
+  const store = createInvitationStore(drizzle(connection!, { schema }));
+  const inviter = await userId(emailA!);
+  try {
+    // The joining User already belongs to workspace-b; the Invitations are for workspace-a.
+    await withExtraUsers(['join-test-x'], 'workspace-b', ['member'], () => run('join-test-x', (token, role = 'member', days = 7) =>
+      store.create({ workspaceId: 'workspace-a', createdBy: inviter, role, tokenHash: hashInvitationToken(token), expiresAt: futureDays(days) })));
+  } finally {
+    await cleanInvitations();
+  }
+}
+
+it.skipIf(!testDatabaseUrl).each(['member', 'owner'] as const)('joins an existing User with the %s role of the Invitation and uses it up', async role => {
+  const store = createInvitationStore(drizzle(connection!, { schema }));
+  await withJoiner(async (joiner, invite) => {
+    await invite('join-once', role);
+
+    await expect(store.joinWithExistingUser({ tokenHash: hashInvitationToken('join-once'), userId: joiner, now: new Date() }))
+      .resolves.toEqual({ kind: 'joined', workspaceId: 'workspace-a' });
+
+    await expect(membershipsOf(joiner)).resolves.toEqual([{ workspaceId: 'workspace-a', role }, { workspaceId: 'workspace-b', role: 'member' }]);
+    await expect(invitationStatus('join-once')).resolves.toBe('accepted');
+  });
+});
+
+it.skipIf(!testDatabaseUrl)('leaves the Invitation pending and the role unchanged for a User who is already a Member', async () => {
+  const store = createInvitationStore(drizzle(connection!, { schema }));
+  await withJoiner(async (joiner, invite) => {
+    await connection!`INSERT INTO memberships (id, user_id, workspace_id) VALUES ('m-join-test-x-a', ${joiner}, 'workspace-a')`;
+    await invite('owner-for-a-member', 'owner');
+
+    await expect(store.joinWithExistingUser({ tokenHash: hashInvitationToken('owner-for-a-member'), userId: joiner, now: new Date() }))
+      .resolves.toEqual({ kind: 'already-member' });
+
+    await expect(membershipsOf(joiner)).resolves.toEqual([{ workspaceId: 'workspace-a', role: 'member' }, { workspaceId: 'workspace-b', role: 'member' }]);
+    await expect(invitationStatus('owner-for-a-member')).resolves.toBe('pending');
+  });
+});
+
+it.skipIf(!testDatabaseUrl)('gives an expired, revoked, already accepted or unknown link no Membership', async () => {
+  const store = createInvitationStore(drizzle(connection!, { schema }));
+  await withJoiner(async (joiner, invite) => {
+    await invite('join-expired', 'member', -1);
+    const revoked = await invite('join-revoked');
+    await store.revoke('workspace-a', revoked.id, new Date());
+    await invite('join-used');
+    await expect(store.acceptWithAccount(acceptInput(hashInvitationToken('join-used'), extraAcceptEmails[0]!))).resolves.toMatchObject({ kind: 'accepted' });
+
+    try {
+      for (const token of ['join-expired', 'join-revoked', 'join-used', 'join-unknown']) {
+        await expect(store.joinWithExistingUser({ tokenHash: hashInvitationToken(token), userId: joiner, now: new Date() }))
+          .resolves.toEqual({ kind: 'invalid-link' });
+      }
+      await expect(membershipsOf(joiner)).resolves.toEqual([{ workspaceId: 'workspace-b', role: 'member' }]);
+    } finally {
+      await cleanAccept();
+    }
+  });
+});
+
+it.skipIf(!testDatabaseUrl)('lets exactly one of two Users join on one link when they Join at once', async () => {
+  const pool = postgres(testDatabaseUrl!, { max: 5 }); // real parallel connections
+  const store = createInvitationStore(drizzle(pool, { schema }));
+  try {
+    await withJoiner(async (first, invite) => {
+      await withExtraUsers(['join-test-y'], 'workspace-b', ['member'], async () => {
+        for (let round = 0; round < 5; round++) {
+          const token = `join-race-${round}`;
+          await invite(token);
+          const results = await Promise.all([first, 'join-test-y'].map(id =>
+            store.joinWithExistingUser({ tokenHash: hashInvitationToken(token), userId: id, now: new Date() })));
+          expect(results.map(result => result.kind).sort()).toEqual(['invalid-link', 'joined']);
+          const joined = await connection!`DELETE FROM memberships WHERE workspace_id = 'workspace-a' AND user_id IN (${first}, 'join-test-y') RETURNING id`;
+          expect(joined).toHaveLength(1);
+        }
+      });
+    });
+  } finally {
+    await pool.end();
+  }
+});
+
+// One User, two simultaneous Joins: one join and one already-member, never an error.
+async function joinTwiceAtOnce(tokensFor: (round: number) => [string, string], check: (tokens: [string, string]) => Promise<void> = async () => {}) {
+  const pool = postgres(testDatabaseUrl!, { max: 5 });
+  const store = createInvitationStore(drizzle(pool, { schema }));
+  try {
+    await withJoiner(async (joiner, invite) => {
+      for (let round = 0; round < 5; round++) {
+        const tokens = tokensFor(round);
+        for (const token of new Set(tokens)) await invite(token);
+        const results = await Promise.all(tokens.map(token => store.joinWithExistingUser({ tokenHash: hashInvitationToken(token), userId: joiner, now: new Date() })));
+        expect(results.map(result => result.kind).sort()).toEqual(['already-member', 'joined']);
+        await check(tokens);
+        await connection!`DELETE FROM memberships WHERE workspace_id = 'workspace-a' AND user_id = ${joiner}`;
+      }
+    });
+  } finally {
+    await pool.end();
+  }
+}
+
+it.skipIf(!testDatabaseUrl)('answers one link Joined twice at once (two tabs) with a join and already-member', async () => {
+  await joinTwiceAtOnce(round => [`join-tabs-${round}`, `join-tabs-${round}`]);
+});
+
+it.skipIf(!testDatabaseUrl)('uses up only one of two links for a Workspace that one User Joins at once', async () => {
+  await joinTwiceAtOnce(
+    round => [`join-first-${round}`, `join-second-${round}`],
+    async tokens => expect((await Promise.all(tokens.map(invitationStatus))).sort()).toEqual(['accepted', 'pending']),
+  );
+});
