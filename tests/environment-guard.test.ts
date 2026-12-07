@@ -188,3 +188,11 @@ it.each([
   expect(error?.message).toContain('APP_ENV=development requires a localhost database');
   expect(error?.message).not.toContain('s3cret-pw');
 });
+
+// URL ends the authority at the unencoded slash, so the rest of the password lands in the path.
+it('does not print the password of a URL with an unencoded slash in it', async () => {
+  const error = await guard('development', 'postgres://u:12/s3cret-pw@localhost/x', 'x')
+    .then(() => null, (reason: Error) => reason);
+  expect(error?.message).toContain('Refusing to touch the database');
+  expect(error?.message).not.toContain('s3cret-pw');
+});

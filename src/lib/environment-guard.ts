@@ -36,6 +36,8 @@ function describeTarget(appEnv: string | undefined, databaseUrl: string) {
   let database = '(unparseable URL)';
   try {
     const url = new URL(databaseUrl);
+    // A literal @ in the path means an unencoded / split the password, so the path holds the rest of it.
+    if (url.pathname.includes('@')) throw new Error('malformed URL');
     host = url.hostname || '(none)';
     database = decodeURIComponent(url.pathname.replace(/^\//, '')) || '(none)';
   } catch {
