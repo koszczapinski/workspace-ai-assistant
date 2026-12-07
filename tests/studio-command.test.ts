@@ -23,6 +23,9 @@ describe('Drizzle Studio command', () => {
     ['test', LOCAL],
     // postgres.js connects to ?host= rather than to the hostname in the URL.
     ['development', `${LOCAL}?host=db.example.com`],
+    // postgres.js ends the host at other characters than the URL standard does.
+    ['development', 'postgres://u:secret-pw@localhost#@db.example.com/workspace_ai'],
+    ['development', 'postgres://u:secret-pw@localhost#/workspace_ai?host=db.example.com'],
     ['development', ''],
   ])('refuses APP_ENV=%j with DATABASE_URL=%s', (appEnv, databaseUrl) => {
     const result = studio(appEnv, databaseUrl);
@@ -36,6 +39,12 @@ describe('the local database rule', () => {
   it('allows a localhost database in development', async () => {
     await expect(assertLocalDatabaseAllowed({
       appEnv: 'development', databaseUrl: LOCAL, currentDatabase: async () => 'workspace_ai',
+    })).resolves.toBeUndefined();
+  });
+
+  it('allows an IPv6 loopback database', async () => {
+    await expect(assertLocalDatabaseAllowed({
+      appEnv: 'development', databaseUrl: 'postgres://u:p@[::1]:5432/workspace_ai', currentDatabase: async () => 'workspace_ai',
     })).resolves.toBeUndefined();
   });
 

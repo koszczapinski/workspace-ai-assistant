@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, numeric, pgEnum, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import * as schema from '../src/lib/schema';
 import { renderSchemaDoc } from '../src/lib/schema-doc';
 
@@ -58,5 +60,47 @@ describe('schema document', () => {
   it('renders the same bytes every time, whatever order the schema module exports its tables in', () => {
     const reversed = Object.fromEntries(Object.entries(schema).reverse());
     expect(renderSchemaDoc(reversed)).toBe(doc);
+  });
+});
+
+// Features the app's schema does not use yet: a change to any of them must still change the document.
+describe('schema document for features a later change may add', () => {
+  const mood = pgEnum('mood', ['calm', 'busy']);
+  const parent = pgTable('parent', { id: text('id').primaryKey() });
+  const child = pgTable('child', {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    parentId: text('parent_id').notNull().references(() => parent.id, { onUpdate: 'cascade' }),
+    mood: mood('mood'),
+    price: numeric('price', { precision: 10, scale: 2 }),
+    doubled: integer('doubled').generatedAlwaysAs(sql`id * 2`),
+    body: text('body'),
+  }, t => [
+    uniqueIndex('child_parent').on(t.parentId),
+    index('child_body_search').using('gin', t.body.op('gin_trgm_ops')),
+    index('child_price').on(t.price.desc()),
+    check('child_id_limit', sql`${t.id} < ${999}`),
+  ]);
+  const out = renderSchemaDoc({ parent, child });
+
+  it('writes interpolated values into SQL, not placeholders', () => {
+    expect(out).toContain('- `child_id_limit`: `"child"."id" < 999`');
+  });
+
+  it('shows enum values, identity and generated columns', () => {
+    expect(out).toContain('| `mood` | `mood` (`calm`, `busy`) |');
+    expect(out).toContain('| `id` | `integer` | no | identity (always) |');
+    expect(out).toContain('| `doubled` | `integer` | yes | generated: `id * 2` |');
+  });
+
+  it('shows index method, operator class, order and on-update behaviour', () => {
+    expect(out).toContain('- `child_body_search`: `body gin_trgm_ops` using gin');
+    expect(out).toContain('- `child_price`: `price desc`');
+    expect(out).toContain('- `parent_id` → `parent.id`, on delete no action, on update cascade');
+  });
+
+  it('keeps Mermaid types free of commas and draws a uniquely indexed foreign key as one-to-one', () => {
+    expect(out).toContain('    numeric(10_2) price\n');
+    expect(out).toContain('    text parent_id FK, UK\n');
+    expect(out).toContain('  parent ||--o| child : "parent_id"');
   });
 });

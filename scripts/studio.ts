@@ -2,7 +2,7 @@ import { loadEnvConfig } from '@next/env';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import postgres from 'postgres';
-import { assertLocalDatabaseAllowed } from '../src/lib/environment-guard';
+import { assertPostgresLocalDatabaseAllowed } from '../src/lib/environment-guard';
 
 loadEnvConfig(process.cwd());
 
@@ -11,19 +11,12 @@ async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('Set DATABASE_URL before starting Drizzle Studio');
 
-  await assertLocalDatabaseAllowed({
-    appEnv: process.env.APP_ENV,
-    databaseUrl,
-    currentDatabase: async () => {
-      const sql = postgres(databaseUrl, { max: 1 });
-      try {
-        const [{ name }] = await sql<{ name: string }[]>`SELECT current_database() AS name`;
-        return name;
-      } finally {
-        await sql.end();
-      }
-    },
-  });
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await assertPostgresLocalDatabaseAllowed(sql, databaseUrl);
+  } finally {
+    await sql.end();
+  }
 
   // drizzle-kit listens on 0.0.0.0 by default, which would offer the database to the whole network.
   const binary = path.join(process.cwd(), 'node_modules/drizzle-kit/bin.cjs');
