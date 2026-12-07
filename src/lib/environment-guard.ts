@@ -68,6 +68,21 @@ export async function assertDatabaseOperationAllowed(input: DatabaseOperationGua
   }
 }
 
+/**
+ * For tools that open the whole database to a person (Drizzle Studio): the shared rule, plus a localhost
+ * host in test too. A `?host=` parameter is refused because postgres.js connects there instead.
+ */
+export async function assertLocalDatabaseAllowed(input: Omit<DatabaseOperationGuardInput, 'allow'>): Promise<void> {
+  if (isNonProductionAppEnv(input.appEnv)) {
+    const target = describeTarget(input.appEnv, input.databaseUrl);
+    const overridden = URL.canParse(input.databaseUrl) && new URL(input.databaseUrl).searchParams.has('host');
+    if (!LOCAL_HOSTS.has(target.host) || overridden) {
+      throw new Error(`Refusing to touch the database: it must be on localhost (${target.summary})`);
+    }
+  }
+  await assertDatabaseOperationAllowed({ ...input, allow: ['development', 'test'] });
+}
+
 /** The operations that may run on a confirmed production database. Nothing else may. */
 export type ConfirmedOperation = 'migrate' | 'bootstrap';
 

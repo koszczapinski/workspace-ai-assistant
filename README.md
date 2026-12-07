@@ -48,6 +48,12 @@ It prints a single-use Owner Invitation link, valid for 7 days, once; only a has
 
 Each message is limited to 4,000 characters, each conversation request to 30 messages, and each HTTP request body to 64 KB. Requests over these limits are rejected before provider invocation.
 
+## Database schema and Drizzle Studio
+
+[`docs/schema.md`](docs/schema.md) holds an ER diagram and the columns, keys, indexes and CHECK constraints of every table. It is generated from `src/lib/schema.ts` and needs no database: run `npm run db:docs` after a schema change. `npm run db:docs:check` fails when the committed file is stale, and CI runs it.
+
+`npm run db:studio` opens the local database in Drizzle Studio. It starts only with `APP_ENV=development` or `test` and a localhost `DATABASE_URL` (with `test`, the `workspace_ai_test` database), and listens on `127.0.0.1`. The interface is the web page at <https://local.drizzle.studio>, which talks to that local server. Studio can edit and delete rows, and shows every User's Conversations, so use it with synthetic data only.
+
 ## Local model with LM Studio
 
 Run the assistant against a model on your own machine. No API key or paid call is involved.
@@ -165,6 +171,7 @@ The `bootstrap` service is not started by `up`; it uses the same image and the s
 Run all gates from the repository root:
 
 ```sh
+npm run db:docs:check
 npm run typecheck
 npm run lint
 npm test
