@@ -20,8 +20,8 @@ export function isNonProductionAppEnv(appEnv: string | undefined): appEnv is Non
 
 export const TEST_DATABASE_NAME = 'workspace_ai_test';
 
-// URL keeps the brackets around an IPv6 hostname.
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+// The driver's hostnames carry no brackets around IPv6.
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 export type DatabaseOperationGuardInput = {
   appEnv: string | undefined;
@@ -44,6 +44,19 @@ function describeTarget(appEnv: string | undefined, databaseUrl: string) {
   return { host, database, summary: `APP_ENV=${appEnv || '(missing)'}, host=${host}, database=${database}` };
 }
 
+/**
+ * The one localhost rule. It asks postgres.js for the hosts it would connect to, because it reads some URLs
+ * differently from URL (a `?host=` parameter, a `#` before the real host). Creating a client opens no connection.
+ */
+function connectsOnlyToLocalhost(databaseUrl: string): boolean {
+  try {
+    const hosts = postgres(databaseUrl).options.host;
+    return hosts.length > 0 && hosts.every(host => LOCAL_HOSTS.has(host));
+  } catch {
+    return false;
+  }
+}
+
 export async function assertDatabaseOperationAllowed(input: DatabaseOperationGuardInput): Promise<void> {
   const target = describeTarget(input.appEnv, input.databaseUrl);
   const refuse = (reason: string) => new Error(`Refusing to touch the database: ${reason} (${target.summary})`);
@@ -56,7 +69,11 @@ export async function assertDatabaseOperationAllowed(input: DatabaseOperationGua
   }
 
   if (input.appEnv === 'development') {
-    if (!LOCAL_HOSTS.has(target.host)) throw refuse('APP_ENV=development requires a localhost database');
+    // The summary's host comes from URL and may read localhost here. The driver's host is not printed:
+    // for a malformed URL it can contain part of the password.
+    if (!connectsOnlyToLocalhost(input.databaseUrl)) {
+      throw refuse('APP_ENV=development requires a localhost database, and the driver would not connect to one');
+    }
     return;
   }
 
@@ -69,30 +86,14 @@ export async function assertDatabaseOperationAllowed(input: DatabaseOperationGua
   }
 }
 
-/** The hosts postgres.js would connect to. Creating a client opens no connection. */
-function driverHosts(databaseUrl: string): string[] {
-  try {
-    return postgres(databaseUrl).options.host;
-  } catch {
-    return [];
-  }
-}
-
-// The driver's hostnames, unlike URL's, carry no brackets around IPv6.
-const LOCAL_DRIVER_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
-
 /**
- * For tools that open the whole database to a person (Drizzle Studio): the shared rule, plus a localhost
- * host in test too. It asks the driver for the host, because postgres.js reads some URLs differently
- * from URL (a `?host=` parameter, a `#` before the real host).
+ * For tools that open the whole database to a person (Drizzle Studio): the shared rule, plus the localhost
+ * rule in test too.
  */
 export async function assertLocalDatabaseAllowed(input: Omit<DatabaseOperationGuardInput, 'allow'>): Promise<void> {
-  if (isNonProductionAppEnv(input.appEnv)) {
-    const hosts = driverHosts(input.databaseUrl);
-    if (hosts.length === 0 || !hosts.every(host => LOCAL_DRIVER_HOSTS.has(host))) {
-      const { summary } = describeTarget(input.appEnv, input.databaseUrl);
-      throw new Error(`Refusing to touch the database: it must be on localhost (${summary})`);
-    }
+  if (input.appEnv === 'test' && !connectsOnlyToLocalhost(input.databaseUrl)) {
+    const { summary } = describeTarget(input.appEnv, input.databaseUrl);
+    throw new Error(`Refusing to touch the database: it must be on localhost (${summary})`);
   }
   await assertDatabaseOperationAllowed({ ...input, allow: ['development', 'test'] });
 }
