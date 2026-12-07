@@ -43,6 +43,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check that docs/schema.md matches the Drizzle schema
+        run: npm run db:docs:check
       - name: Apply schema to isolated test database
         run: npm run db:migrate
       - run: npm run db:seed

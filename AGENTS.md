@@ -55,6 +55,10 @@ See `docs/adr/0002-explicit-app-env.md`.
 - Migrations are additive (expand/contract). A rollback reverts code only; tables and columns that hold data stay.
 - Never write production credentials into any `.env*` file.
 
+## Database schema document
+
+`docs/schema.md` shows the current schema: a diagram and one section per table. After changing `src/lib/schema.ts`, run `npm run db:docs` and commit the result with the change. CI fails when the document is stale. Do not edit it by hand.
+
 ## State
 
 `useChat` owns the conversation and stream. Changing workspace or signing out must cancel any active request and clear messages, partial output, and errors.

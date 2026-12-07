@@ -6,8 +6,9 @@
  * assertPostgresConfirmedOperationAllowed, which only scripts/migrate.ts and scripts/bootstrap.ts call)
  * accepts a production database when the Deployer confirms its name.
  * The confirmation guards against a typo; it is not authorization.
+ * Tools that open the whole database use the stricter assertLocalDatabaseAllowed.
  */
-import type postgres from 'postgres';
+import postgres from 'postgres';
 
 export type AppEnv = 'development' | 'test' | 'production';
 export type NonProductionAppEnv = Exclude<AppEnv, 'production'>;
@@ -66,6 +67,34 @@ export async function assertDatabaseOperationAllowed(input: DatabaseOperationGua
   if (connected !== TEST_DATABASE_NAME) {
     throw refuse(`APP_ENV=test requires the ${TEST_DATABASE_NAME} database, but the connection reports ${connected}`);
   }
+}
+
+/** The hosts postgres.js would connect to. Creating a client opens no connection. */
+function driverHosts(databaseUrl: string): string[] {
+  try {
+    return postgres(databaseUrl).options.host;
+  } catch {
+    return [];
+  }
+}
+
+// The driver's hostnames, unlike URL's, carry no brackets around IPv6.
+const LOCAL_DRIVER_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+
+/**
+ * For tools that open the whole database to a person (Drizzle Studio): the shared rule, plus a localhost
+ * host in test too. It asks the driver for the host, because postgres.js reads some URLs differently
+ * from URL (a `?host=` parameter, a `#` before the real host).
+ */
+export async function assertLocalDatabaseAllowed(input: Omit<DatabaseOperationGuardInput, 'allow'>): Promise<void> {
+  if (isNonProductionAppEnv(input.appEnv)) {
+    const hosts = driverHosts(input.databaseUrl);
+    if (hosts.length === 0 || !hosts.every(host => LOCAL_DRIVER_HOSTS.has(host))) {
+      const { summary } = describeTarget(input.appEnv, input.databaseUrl);
+      throw new Error(`Refusing to touch the database: it must be on localhost (${summary})`);
+    }
+  }
+  await assertDatabaseOperationAllowed({ ...input, allow: ['development', 'test'] });
 }
 
 /** The operations that may run on a confirmed production database. Nothing else may. */
@@ -166,4 +195,9 @@ export function assertPostgresConfirmedOperationAllowed(
     confirmDatabase,
     currentDatabase: currentDatabaseOf(sql),
   });
+}
+
+/** assertLocalDatabaseAllowed for an open postgres.js connection, reading APP_ENV from the process environment. */
+export function assertPostgresLocalDatabaseAllowed(sql: postgres.Sql, databaseUrl: string): Promise<void> {
+  return assertLocalDatabaseAllowed({ appEnv: process.env.APP_ENV, databaseUrl, currentDatabase: currentDatabaseOf(sql) });
 }
