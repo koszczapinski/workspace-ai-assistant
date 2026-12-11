@@ -6,6 +6,8 @@
 import { is, SQL } from 'drizzle-orm';
 import { getTableConfig, PgDialect, PgEnumColumn, PgTable, type IndexedColumn, type PgColumn } from 'drizzle-orm/pg-core';
 
+import type { TableDomain } from './schema-domain';
+
 type TableConfig = ReturnType<typeof getTableConfig>;
 
 const dialect = new PgDialect();
@@ -127,7 +129,7 @@ function listBlock(title: string, items: string[]): string[] {
   return items.length ? [`**${title}**`, items.map(item => `- ${item}`).join('\n')] : [];
 }
 
-function tableSection(table: TableConfig): string {
+function tableSection(table: TableConfig, domain: TableDomain): string {
   const rows = table.columns.map(column => {
     const cells = [code(column.name), renderType(column), column.notNull ? 'no' : 'yes', renderDefault(column)];
     return `| ${cells.join(' | ')} |`.replace(/ {2}\|$/, ' |');
@@ -135,6 +137,7 @@ function tableSection(table: TableConfig): string {
 
   return [
     `## ${table.name}`,
+    `Domain term: **${domain.term}**\n\n${domain.access}`,
     ['| Column | Type | Nullable | Default |', '| --- | --- | --- | --- |', ...rows].join('\n'),
     `Primary key: ${codeList(primaryKeyColumns(table))}`,
     ...listBlock('Foreign keys', foreignKeys(table).map(key =>
@@ -149,17 +152,26 @@ function tableSection(table: TableConfig): string {
   ].join('\n\n');
 }
 
-/** @param schema the schema module; exports that are not tables are ignored. */
-export function renderSchemaDoc(schema: Record<string, unknown>): string {
+/**
+ * @param schema the schema module; exports that are not tables are ignored.
+ * @param domain the glossary term and access rule of each table, by table name.
+ * @throws when a table has no entry in `domain`.
+ */
+export function renderSchemaDoc(schema: Record<string, unknown>, domain: Record<string, TableDomain>): string {
   const tables = Object.values(schema)
     .filter((value): value is PgTable => is(value, PgTable))
     .map(table => getTableConfig(table))
     .sort(byName(table => table.name));
 
+  const unmapped = tables.filter(table => !domain[table.name]).map(table => table.name);
+  if (unmapped.length) {
+    throw new Error(`No domain mapping for table ${unmapped.map(code).join(', ')}. Add it to SCHEMA_DOMAIN in src/lib/schema-domain.ts.`);
+  }
+
   return [
     '# Database schema',
     'Generated from `src/lib/schema.ts` by `npm run db:docs`. Do not edit it by hand.',
     `\`\`\`mermaid\n${diagram(tables)}\n\`\`\``,
-    ...tables.map(tableSection),
+    ...tables.map(table => tableSection(table, domain[table.name]!)),
   ].join('\n\n') + '\n';
 }

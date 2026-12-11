@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, numeric, pgEnum, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import * as schema from '../src/lib/schema';
 import { renderSchemaDoc } from '../src/lib/schema-doc';
+import { BETTER_AUTH, SCHEMA_DOMAIN } from '../src/lib/schema-domain';
 
-const doc = renderSchemaDoc(schema);
+const doc = renderSchemaDoc(schema, SCHEMA_DOMAIN);
 const diagram = doc.split('```mermaid\n')[1]?.split('\n```')[0] ?? '';
 const section = (table: string) => doc.split(`\n## ${table}\n`)[1]?.split('\n## ')[0] ?? '';
 
@@ -57,9 +59,33 @@ describe('schema document', () => {
     expect(section('user_avatar')).toContain('Primary key: `user_id`');
   });
 
+  it('names each table\'s glossary term and who may read it', () => {
+    expect(section('workspaces')).toMatch(/Domain term: \*\*Workspace\*\*\n\n.*Members/);
+    expect(section('messages')).toContain('Domain term: **Conversation**');
+    expect(section('conversations')).toContain('private to that User; no other Member, including an Owner, can read it.');
+    expect(section('user_avatar')).toContain('Domain term: **Avatar**');
+    for (const table of ['user', 'session', 'account', 'verification']) expect(section(table)).toContain('Domain term: **Better Auth**');
+  });
+
+  it('uses only terms that GLOSSARY.md defines', () => {
+    const glossary = readFileSync('GLOSSARY.md', 'utf8');
+    for (const { term } of Object.values(SCHEMA_DOMAIN)) {
+      if (term !== BETTER_AUTH) expect(glossary).toContain(`**${term}**:`);
+    }
+  });
+
+  it('maps no table that the schema lacks', () => {
+    expect(Object.keys(SCHEMA_DOMAIN).sort()).toEqual(TABLES);
+  });
+
+  it('refuses a table without a domain mapping, naming it', () => {
+    const orphan = pgTable('orphan', { id: text('id').primaryKey() });
+    expect(() => renderSchemaDoc({ ...schema, orphan }, SCHEMA_DOMAIN)).toThrow(/table `orphan`/);
+  });
+
   it('renders the same bytes every time, whatever order the schema module exports its tables in', () => {
     const reversed = Object.fromEntries(Object.entries(schema).reverse());
-    expect(renderSchemaDoc(reversed)).toBe(doc);
+    expect(renderSchemaDoc(reversed, SCHEMA_DOMAIN)).toBe(doc);
   });
 });
 
@@ -80,7 +106,8 @@ describe('schema document for features a later change may add', () => {
     index('child_price').on(t.price.desc()),
     check('child_id_limit', sql`${t.id} < ${999}`),
   ]);
-  const out = renderSchemaDoc({ parent, child });
+  const note = { term: 'Test', access: 'Anyone.' };
+  const out = renderSchemaDoc({ parent, child }, { parent: note, child: note });
 
   it('writes interpolated values into SQL, not placeholders', () => {
     expect(out).toContain('- `child_id_limit`: `"child"."id" < 999`');
