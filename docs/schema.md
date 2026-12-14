@@ -115,6 +115,10 @@ erDiagram
 
 ## account
 
+Domain term: **Better Auth**
+
+Holds a User's sign-in credentials, including the password hash; only the server reads it, and no Member, including an Owner, can.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `id` | `text` | no | |
@@ -139,6 +143,10 @@ Primary key: `id`
 
 ## conversations
 
+Domain term: **Conversation**
+
+Belongs to one User in one Workspace and is private to that User; no other Member, including an Owner, can read it.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `id` | `text` | no | |
@@ -160,6 +168,10 @@ Primary key: `id`
 - `conversations_workspace_user_updated`: `workspace_id`, `user_id`, `updated_at`
 
 ## invitations
+
+Domain term: **Invitation**
+
+Belongs to one Workspace; its Owners create and revoke Invitations, and only a hash of the link's token is stored.
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -190,6 +202,10 @@ Primary key: `id`
 
 ## memberships
 
+Domain term: **Membership**
+
+Links one User to one Workspace with a role; it is the only source of access to that Workspace, and the server alone changes it.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `id` | `text` | no | |
@@ -210,6 +226,10 @@ Primary key: `id`
 - `memberships_user_workspace` (unique): `user_id`, `workspace_id`
 
 ## messages
+
+Domain term: **Conversation**
+
+Stored only as part of one Conversation, so it is private to that Conversation's User; no other Member, including an Owner, can read it.
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -237,6 +257,10 @@ Primary key: `id`
 
 ## session
 
+Domain term: **Better Auth**
+
+A User's signed-in state, held by the server; it proves who the User is and grants no access to a Workspace.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `id` | `text` | no | |
@@ -260,6 +284,10 @@ Primary key: `id`
 
 ## usage_counters
 
+Domain term: **Usage limit**
+
+Counts chat requests per User per minute and per Workspace per UTC day; only the server reads and writes it.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `kind` | `text` | no | |
@@ -270,6 +298,10 @@ Primary key: `id`
 Primary key: `kind`, `subject_id`, `window_start`
 
 ## user
+
+Domain term: **Better Auth**
+
+A person who signs in; a User sees only the Workspaces they have a Membership in, and the server alone writes this record.
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -289,6 +321,10 @@ Primary key: `id`
 
 ## user_avatar
 
+Domain term: **Avatar**
+
+Belongs to one User; served only to that User and to Owners of a Workspace they have a Membership in, for as long as that Membership lasts.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `user_id` | `text` | no | |
@@ -304,6 +340,10 @@ Primary key: `user_id`
 
 ## verification
 
+Domain term: **Better Auth**
+
+Short-lived tokens that Better Auth checks; only the server reads it.
+
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
 | `id` | `text` | no | |
@@ -316,6 +356,10 @@ Primary key: `user_id`
 Primary key: `id`
 
 ## workspaces
+
+Domain term: **Workspace**
+
+The unit of tenant isolation; only its Members can read it, and only its Owners change its settings and Appearance.
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
